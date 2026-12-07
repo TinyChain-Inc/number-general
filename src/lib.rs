@@ -258,6 +258,24 @@ pub enum Number {
 }
 
 impl Number {
+    /// Divide with a floating quotient for integer operands.
+    pub fn try_true_div(self, divisor: Self) -> Result<Self, Error> {
+        if !bool::cast_from(divisor) {
+            return Err(Error::with_kind(
+                ErrorKind::DivisionByZero,
+                "division by zero",
+            ));
+        }
+
+        match (self, divisor) {
+            (
+                Self::Bool(_) | Self::Int(_) | Self::UInt(_),
+                Self::Bool(_) | Self::Int(_) | Self::UInt(_),
+            ) => Ok(Self::from(f64::cast_from(self) / f64::cast_from(divisor))),
+            _ => self.try_div(divisor),
+        }
+    }
+
     /// Return `true` if this is floating-point [`Number`], `false` if this is an integer.
     pub fn is_float(&self) -> bool {
         matches!(self, Self::Complex(_) | Self::Float(_))

@@ -50,8 +50,8 @@ Ordinary same-family integer operations promote widths before primitive Rust
 arithmetic. Mixed signed/unsigned operations instead check their widened
 mathematical result and panic if it cannot fit the selected destination, in every
 profile. Assignments calculate the result before replacing their receiver.
-TinyChain request execution uses checked operations; it does not rely on native
-panics for arithmetic validation.
+Use the checked operations when arithmetic errors need to be returned to the
+caller.
 
 Promotion follows Boolean → unsigned → signed → float → complex, taking the
 maximum width after family conversion. Existing unsigned-to-signed mappings are
