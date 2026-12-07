@@ -16,6 +16,23 @@ fn kind<T: std::fmt::Debug>(result: Result<T, Error>, expected: ErrorKind) {
 }
 
 #[test]
+fn true_division_uses_a_floating_quotient_and_rejects_zero() {
+    let left = Number::from(-5_i64);
+    let right = Number::from(2_u64);
+    assert!(
+        matches!(left.try_true_div(right), Ok(Number::Float(value)) if f64::from(value) == -2.5)
+    );
+
+    for zero in [
+        Number::from(0_u64),
+        Number::from(-0.0_f64),
+        Number::from([0.0_f64, 0.0]),
+    ] {
+        kind(left.try_true_div(zero), ErrorKind::DivisionByZero);
+    }
+}
+
+#[test]
 fn checked_conversions_preserve_values_and_classify_loss() {
     for dtype in [IntType::I8, IntType::I16, IntType::I32, IntType::I64] {
         let bits = dtype.size() * 8;
