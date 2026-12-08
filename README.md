@@ -22,7 +22,10 @@ assert_eq!(Int::cast_from(actual), Int::from(-28));
 Numeric equality and comparison preserve exact values across representations;
 arithmetic retains its dtype-promotion rules. Signed zero compares equally and
 NaNs use a canonical equality/hash representation. Standard hashes agree for
-equal numbers. Primitive cryptographic encodings remain type-specific.
+equal numbers. With the `hash` feature, cryptographic digests normalize widths
+within each numeric family, including signed and unsigned integers. Concrete
+numeric types use the same digest as their `Number` variant. Boolean false and
+numeric zero are present values and have digests distinct from absence.
 
 Complex magnitudes retain their component precision and use a stable norm.
 A complex number is false exactly when both components are zero; NaNs are truthy.
