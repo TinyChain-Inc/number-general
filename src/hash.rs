@@ -7,19 +7,10 @@ impl<D: Digest> Hash<D> for Number {
         // Canonical inputs have distinct widths: 1, 8, 9, and 16 bytes.
         match self {
             Self::Bool(b) => Hash::<D>::hash(b),
-            Self::Complex(c) => {
-                let c: num::Complex<f64> = c.into();
-                let mut digest = D::new();
-                digest.update(normalized_f64_bits(c.re).to_be_bytes());
-                digest.update(normalized_f64_bits(c.im).to_be_bytes());
-                digest.finalize()
-            }
-            Self::Float(f) => Hash::<D>::hash(normalized_f64_bits(f64::from(f))),
-            Self::Int(_) | Self::UInt(_) => {
-                // A signed nine-byte integer covers both i64 and u64 losslessly.
-                let bytes = self.integer().to_be_bytes();
-                D::digest(&bytes[bytes.len() - 9..])
-            }
+            Self::Complex(c) => Hash::<D>::hash(c),
+            Self::Float(f) => Hash::<D>::hash(f),
+            Self::Int(i) => Hash::<D>::hash(i),
+            Self::UInt(u) => Hash::<D>::hash(u),
         }
     }
 }
@@ -32,42 +23,36 @@ impl<D: Digest> Hash<D> for Boolean {
 
 impl<D: Digest> Hash<D> for Complex {
     fn hash(self) -> Output<D> {
-        match self {
-            Self::C32(c) => Hash::<D>::hash([c.re, c.im]),
-            Self::C64(c) => Hash::<D>::hash([c.re, c.im]),
-        }
+        let c: num::Complex<f64> = self.into();
+        let mut digest = D::new();
+        digest.update(normalized_f64_bits(c.re).to_be_bytes());
+        digest.update(normalized_f64_bits(c.im).to_be_bytes());
+        digest.finalize()
     }
 }
 
 impl<D: Digest> Hash<D> for Float {
     fn hash(self) -> Output<D> {
-        match self {
-            Self::F32(f) => Hash::<D>::hash(f),
-            Self::F64(f) => Hash::<D>::hash(f),
-        }
+        Hash::<D>::hash(normalized_f64_bits(f64::from(self)))
     }
 }
 
 impl<D: Digest> Hash<D> for Int {
     fn hash(self) -> Output<D> {
-        match self {
-            Self::I8(i) => Hash::<D>::hash(i),
-            Self::I16(i) => Hash::<D>::hash(i),
-            Self::I32(i) => Hash::<D>::hash(i),
-            Self::I64(i) => Hash::<D>::hash(i),
-        }
+        hash_integer::<D>(i128::from(i64::from(self)))
     }
 }
 
 impl<D: Digest> Hash<D> for UInt {
     fn hash(self) -> Output<D> {
-        match self {
-            Self::U8(u) => Hash::<D>::hash(u),
-            Self::U16(u) => Hash::<D>::hash(u),
-            Self::U32(u) => Hash::<D>::hash(u),
-            Self::U64(u) => Hash::<D>::hash(u),
-        }
+        hash_integer::<D>(i128::from(u64::from(self)))
     }
+}
+
+fn hash_integer<D: Digest>(integer: i128) -> Output<D> {
+    // A signed nine-byte integer covers both i64 and u64 losslessly.
+    let bytes = integer.to_be_bytes();
+    D::digest(&bytes[bytes.len() - 9..])
 }
 
 #[cfg(test)]
@@ -106,5 +91,47 @@ mod tests {
             digest(Number::from(-0.0_f64)),
             digest(Number::from(0.0_f32))
         );
+    }
+
+    #[test]
+    fn zero_digests_normalize_native_widths_and_remain_distinct_from_absence() {
+        let integer = Hash::<Sha256>::hash(Number::from(0_i64));
+        for zero in [Int::I8(0), Int::I16(0), Int::I32(0), Int::I64(0)] {
+            assert_eq!(Hash::<Sha256>::hash(zero), integer);
+        }
+
+        for zero in [UInt::U8(0), UInt::U16(0), UInt::U32(0), UInt::U64(0)] {
+            assert_eq!(Hash::<Sha256>::hash(zero), integer);
+        }
+
+        let float = Hash::<Sha256>::hash(Number::from(0.0_f64));
+        for zero in [
+            Float::F32(0.0),
+            Float::F32(-0.0),
+            Float::F64(0.0),
+            Float::F64(-0.0),
+        ] {
+            assert_eq!(Hash::<Sha256>::hash(zero), float);
+        }
+
+        let complex = Hash::<Sha256>::hash(Number::from([0.0_f64, 0.0]));
+        assert_eq!(
+            Hash::<Sha256>::hash(Complex::from([-0.0_f32, 0.0])),
+            complex
+        );
+        assert_eq!(
+            Hash::<Sha256>::hash(Complex::from([0.0_f64, -0.0])),
+            complex
+        );
+
+        let absent = Hash::<Sha256>::hash(None::<Number>);
+        for present in [
+            integer,
+            float,
+            complex,
+            Hash::<Sha256>::hash(Number::from(false)),
+        ] {
+            assert_ne!(present, absent);
+        }
     }
 }
